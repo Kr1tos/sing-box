@@ -15,6 +15,7 @@
   "headers": {},
   "version": 0,
   "disable_version_fallback": false,
+  "connect_udp_bind": false,
   "tls": {},
 
   ... // HTTP2 Fields / QUIC Fields
@@ -71,6 +72,14 @@ When `3`, [HTTP2 Fields](#http2-fields) are replaced by [QUIC Fields](#quic-fiel
 !!! question "Since sing-box 1.15.0"
 
 Disable automatic fallback to lower HTTP version.
+
+#### connect_udp_bind
+
+!!! question "Since sing-box 1.15.0"
+
+Proxy UDP with bound UDP proxying ([draft-ietf-masque-connect-udp-listen](https://datatracker.ietf.org/doc/draft-ietf-masque-connect-udp-listen/)): one tunnel per UDP session for all destinations, instead of one tunnel per destination.
+
+Domain destinations are resolved by the server if it supports host name registrations ([draft-shkret-masque-bound-udp-ext](https://datatracker.ietf.org/doc/draft-shkret-masque-bound-udp-ext/)).
 
 #### tls
 

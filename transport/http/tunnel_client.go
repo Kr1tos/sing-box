@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,6 +23,8 @@ type tunnelRequest struct {
 	url                 *url.URL
 	destination         M.Socksaddr
 	originAuthorization bool
+	header              http.Header
+	checkResponse       func(response *http.Response) error
 }
 
 func (c *Client) OpenTunnel(ctx context.Context, protocol string, path string) (io.ReadWriteCloser, error) {
@@ -119,6 +122,7 @@ func (c *Client) openTunnelHTTP1(ctx context.Context, conn net.Conn, request tun
 	httpRequest.Header.Set("Connection", "Upgrade")
 	httpRequest.Header.Set("Upgrade", request.protocol)
 	httpRequest.Header.Set("Capsule-Protocol", "?1")
+	maps.Copy(httpRequest.Header, request.header)
 	err := httpRequest.Write(conn)
 	if err != nil {
 		return nil, E.Cause(err, "write request")
@@ -133,6 +137,12 @@ func (c *Client) openTunnelHTTP1(ctx context.Context, conn net.Conn, request tun
 	}
 	if !strings.EqualFold(response.Header.Get("Upgrade"), request.protocol) {
 		return nil, E.New("unexpected upgrade protocol: ", response.Header.Get("Upgrade"))
+	}
+	if request.checkResponse != nil {
+		err = request.checkResponse(response)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if !stop() {
 		return nil, ctx.Err()
@@ -161,7 +171,8 @@ func (c *Client) openTunnelHTTP2(ctx context.Context, session *http2Session, req
 	}
 	httpRequest.Header.Set(":protocol", request.protocol)
 	httpRequest.Header.Set("Capsule-Protocol", "?1")
-	streamConn, err := c.roundTripHTTP2(ctx, session, httpRequest, request.destination)
+	maps.Copy(httpRequest.Header, request.header)
+	streamConn, err := c.roundTripHTTP2(ctx, session, httpRequest, request.destination, request.checkResponse)
 	if err != nil {
 		return nil, err
 	}

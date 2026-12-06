@@ -11850,6 +11850,9 @@
             "disable_version_fallback": {
               "type": "boolean"
             },
+            "connect_udp_bind": {
+              "type": "boolean"
+            },
             "idle_timeout": {
               "$ref": "#/$defs/Duration"
             },

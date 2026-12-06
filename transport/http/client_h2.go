@@ -107,14 +107,14 @@ func (c *Client) connectHTTP2(ctx context.Context, session *http2Session, destin
 		Host:   destination.String(),
 		Header: buildRequestHeader(c.headers, c.authorization, false),
 	}
-	streamConn, err := c.roundTripHTTP2(ctx, session, request, destination)
+	streamConn, err := c.roundTripHTTP2(ctx, session, request, destination, nil)
 	if err != nil {
 		return nil, err
 	}
 	return newClientTunnelConn(streamConn), nil
 }
 
-func (c *Client) roundTripHTTP2(ctx context.Context, session *http2Session, request *http.Request, destination M.Socksaddr) (*clientStreamConn, error) {
+func (c *Client) roundTripHTTP2(ctx context.Context, session *http2Session, request *http.Request, destination M.Socksaddr, checkResponse func(*http.Response) error) (*clientStreamConn, error) {
 	keepSession := adapter.KeepSessionFromContext(ctx)
 	pipeReader, pipeWriter := pipe.Pipe()
 	streamCtx, cancel := context.WithCancel(context.Background())
@@ -140,11 +140,16 @@ func (c *Client) roundTripHTTP2(ctx context.Context, session *http2Session, requ
 		return nil, E.Cause(err, "HTTP/2 CONNECT")
 	}
 	if response.StatusCode != http.StatusOK {
+		err = statusError(response)
+	} else if checkResponse != nil {
+		err = checkResponse(response)
+	}
+	if err != nil {
 		response.Body.Close()
 		cancel()
 		pipeWriter.Close()
 		c.releaseHTTP2(session, keepSession)
-		return nil, statusError(response)
+		return nil, err
 	}
 	return &clientStreamConn{
 		reader:     response.Body,

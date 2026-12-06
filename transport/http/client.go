@@ -49,6 +49,7 @@ type ClientOptions struct {
 	Headers                http.Header
 	Version                int
 	DisableVersionFallback bool
+	ConnectUDPBind         bool
 	HTTP2Options           option.HTTP2Options
 	HTTP3Options           option.QUICOptions
 }
@@ -80,6 +81,7 @@ type Client struct {
 	headers                         http.Header
 	version                         int
 	disableVersionFallback          bool
+	connectUDPBind                  bool
 	http2Transport                  *http2.Transport
 	http2Access                     sync.Mutex
 	http2Sessions                   []*http2Session
@@ -146,6 +148,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 		headers:                options.Headers.Clone(),
 		version:                options.Version,
 		disableVersionFallback: options.DisableVersionFallback,
+		connectUDPBind:         options.ConnectUDPBind,
 	}
 	if client.headers != nil {
 		client.host = client.headers.Get("Host")
@@ -414,6 +417,13 @@ func statusError(response *http.Response) error {
 }
 
 func (c *Client) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
+	if c.connectUDPBind {
+		packetConn, err := c.listenPacketBind(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return bufio.NewNetPacketConn(packetConn), nil
+	}
 	packetConn, err := c.listenPacket(ctx, destination)
 	if err != nil {
 		return nil, err

@@ -15,6 +15,7 @@
   "headers": {},
   "version": 0,
   "disable_version_fallback": false,
+  "connect_udp_bind": false,
   "tls": {},
 
   ... // HTTP2 字段 / QUIC 字段
@@ -71,6 +72,14 @@ HTTP 版本。
 !!! question "自 sing-box 1.15.0 起"
 
 禁用自动回退到更低的 HTTP 版本。
+
+#### connect_udp_bind
+
+!!! question "自 sing-box 1.15.0 起"
+
+使用绑定 UDP 代理（[draft-ietf-masque-connect-udp-listen](https://datatracker.ietf.org/doc/draft-ietf-masque-connect-udp-listen/)）代理 UDP：每个 UDP 会话的所有目标共用一个隧道，而不是每个目标一个隧道。
+
+如果服务器支持主机名注册（[draft-shkret-masque-bound-udp-ext](https://datatracker.ietf.org/doc/draft-shkret-masque-bound-udp-ext/)），域名目标由服务器解析。
 
 #### tls
 

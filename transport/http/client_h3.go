@@ -5,6 +5,7 @@ package http
 import (
 	"context"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -201,7 +202,7 @@ func (c *http3ClientImpl) openRequestStream(ctx context.Context, extendedConnect
 	}
 }
 
-func (c *http3ClientImpl) openStream(ctx context.Context, request *http.Request, extendedConnect bool, keepSession bool) (*http3.RequestStream, *http3Conn, error) {
+func (c *http3ClientImpl) openStream(ctx context.Context, request *http.Request, extendedConnect bool, keepSession bool, checkResponse func(*http.Response) error) (*http3.RequestStream, *http3Conn, error) {
 	conn, stream, err := c.openRequestStream(ctx, extendedConnect, keepSession)
 	if err != nil {
 		return nil, nil, err
@@ -228,10 +229,15 @@ func (c *http3ClientImpl) openStream(ctx context.Context, request *http.Request,
 		return nil, nil, E.Cause(err, "HTTP/3 CONNECT")
 	}
 	if response.StatusCode != http.StatusOK {
+		err = statusError(response)
+	} else if checkResponse != nil {
+		err = checkResponse(response)
+	}
+	if err != nil {
 		stream.CancelRead(0)
 		stream.Close()
 		c.release(conn, keepSession)
-		return nil, nil, statusError(response)
+		return nil, nil, err
 	}
 	return stream, conn, nil
 }
@@ -243,7 +249,7 @@ func (c *http3ClientImpl) DialContext(ctx context.Context, destination M.Socksad
 		URL:    &url.URL{Host: destination.String()},
 		Host:   destination.String(),
 		Header: buildRequestHeader(c.headers, c.authorization, false),
-	}, false, keepSession)
+	}, false, keepSession, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -260,6 +266,7 @@ func (c *http3ClientImpl) OpenTunnel(ctx context.Context, request tunnelRequest)
 	requestURL.Host = c.authority
 	header := buildRequestHeader(c.headers, c.authorization, request.originAuthorization)
 	header.Set("Capsule-Protocol", "?1")
+	maps.Copy(header, request.header)
 	keepSession := adapter.KeepSessionFromContext(ctx)
 	stream, conn, err := c.openStream(ctx, &http.Request{
 		Method: http.MethodConnect,
@@ -267,7 +274,7 @@ func (c *http3ClientImpl) OpenTunnel(ctx context.Context, request tunnelRequest)
 		URL:    &requestURL,
 		Host:   c.authority,
 		Header: header,
-	}, true, keepSession)
+	}, true, keepSession, request.checkResponse)
 	if err != nil {
 		return nil, err
 	}
